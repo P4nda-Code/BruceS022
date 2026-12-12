@@ -108,3 +108,5 @@ void goToDeepSleep() {
 }
 
 void checkReboot() {}
+
+// Keep this board-specific source change visible to the PR CI path filter.
