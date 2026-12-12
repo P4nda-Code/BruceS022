@@ -58,6 +58,11 @@ jobs:
               partitions: { bootloader_addr: "0x1000" },
             }
           - {
+              name: "CYD S022C - ST7789 I80 + CST820",
+              env: "CYD-2432S022C",
+              partitions: { bootloader_addr: "0x1000" },
+            }
+          - {
               name: "ESP32-C5",
               env: "nm-cyd-c5",
               partitions: { bootloader_addr: "0x2000" },
