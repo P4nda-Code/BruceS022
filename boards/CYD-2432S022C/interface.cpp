@@ -45,7 +45,9 @@ void _setup_gpio() {
     bruceConfigPins.outer_bus = {
         (gpio_num_t)18, (gpio_num_t)19, (gpio_num_t)23, (gpio_num_t)5
     };
-    bruceConfigPins.PN532_bus = bruceConfigPins.outer_bus;
+    bruceConfigPins.PN532_bus = {
+        (gpio_num_t)18, (gpio_num_t)19, (gpio_num_t)23, (gpio_num_t)5
+    };
 
     // UART is shared with the onboard USB-UART bridge.
     bruceConfigPins.uart_bus = {(gpio_num_t)3, (gpio_num_t)1};
