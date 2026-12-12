@@ -1,0 +1,108 @@
+#include "core/bus_HAL.h"
+#include "core/powerSave.h"
+#include "core/utils.h"
+#include "hal/bright/bright.h"
+#include "hal/device.h"
+#include "hal/inputs/touch.h"
+#include <Arduino.h>
+#include <interface.h>
+
+#if defined(TOUCH_CTRL_CST8XX)
+static DeviceTouch touchCfg() {
+    DeviceTouch cfg;
+    cfg.pin_sda = CST816S_I2C_CONFIG_SDA_IO_NUM;
+    cfg.pin_scl = CST816S_I2C_CONFIG_SCL_IO_NUM;
+    cfg.pin_rst = CST816S_TOUCH_CONFIG_RST_GPIO_NUM;
+    cfg.pin_irq = CST816S_TOUCH_CONFIG_INT_GPIO_NUM;
+
+    // Native portrait coordinates at rotation 0; preserve correct mapping
+    // if the user rotates the display later.
+    const bool swapXY[4] = {false, true, false, true};
+    const bool mirrorX[4] = {false, false, true, true};
+    const bool mirrorY[4] = {false, true, true, false};
+    for (int i = 0; i < 4; i++) {
+        cfg.SwapXY[i] = swapXY[i];
+        cfg.MirrorX[i] = mirrorX[i];
+        cfg.MirrorY[i] = mirrorY[i];
+    }
+    return cfg;
+}
+#endif
+
+void _setup_gpio() {
+    // Native portrait orientation; the S022C panel is 240x320.
+    bruceConfigPins.rotation = 0;
+
+    // The only native I2C connection on this board is the CST820 touch bus.
+    bruceConfigPins.i2c_bus = {(gpio_num_t)21, (gpio_num_t)22};
+    bruceConfigPins.sys_i2c = {(gpio_num_t)21, (gpio_num_t)22};
+
+    // microSD uses the standard VSPI wiring. Generic SPI peripherals can share
+    // the bus, but must use their own chip-select pin.
+    bruceConfigPins.SDCARD_bus = {
+        (gpio_num_t)18, (gpio_num_t)19, (gpio_num_t)23, (gpio_num_t)5
+    };
+    bruceConfigPins.outer_bus = {
+        (gpio_num_t)18, (gpio_num_t)19, (gpio_num_t)23, (gpio_num_t)5
+    };
+    bruceConfigPins.PN532_bus = bruceConfigPins.outer_bus;
+
+    // UART is shared with the onboard USB-UART bridge.
+    bruceConfigPins.uart_bus = {(gpio_num_t)3, (gpio_num_t)1};
+    bruceConfigPins.gps_bus = {(gpio_num_t)3, (gpio_num_t)1};
+    bruceConfigPins.badusb_bus = {(gpio_num_t)3, (gpio_num_t)1};
+
+    // Do not assign RF/IR defaults to pins already occupied by the display,
+    // touch controller, SD card, or onboard speaker amplifier.
+    bruceConfigPins.irTx = -1;
+    bruceConfigPins.irRx = -1;
+    bruceConfigPins.rfTx = -1;
+    bruceConfigPins.rfRx = -1;
+
+    bruceConfig.colorInverted = 0;
+}
+
+void _post_setup_gpio() {
+#if defined(TOUCH_CTRL_CST8XX)
+    if (!hal_touch_init(touchCfg(), 0x15)) {
+        Serial.println("[TOUCH] CST820 not detected at 0x15; check I2C SDA=21/SCL=22");
+    } else {
+        Serial.println("[TOUCH] CST820 started OK");
+        // Keep the controller awake while Bruce polls touch input.
+        hal_touch_disable_auto_sleep();
+    }
+#endif
+
+    hal_bright_attach(TFT_BL);
+    hal_bright_set(TFT_BL, 100);
+
+    // The S022C panel profile specifies inversion OFF.
+    bruceConfig.colorInverted = 0;
+    bruceConfigPins.gpsBaudrate = 9600;
+}
+
+void _setBrightness(uint8_t brightval) {
+    hal_bright_set(TFT_BL, brightval);
+}
+
+void InputHandler(void) {
+    static long lastTouchPoll = 0;
+    if (millis() - lastTouchPoll > 20 || LongPress) {
+        BruceTouchPoint point;
+        if (hal_touch_read(touchCfg(), point)) {
+            lastTouchPoll = millis();
+            hal_touch_apply(point);
+        }
+    }
+    checkPowerSaveTime();
+}
+
+void powerOff() {
+    esp_deep_sleep_start();
+}
+
+void goToDeepSleep() {
+    esp_deep_sleep_start();
+}
+
+void checkReboot() {}
