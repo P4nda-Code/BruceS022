@@ -5,9 +5,32 @@
 #include "hal/device.h"
 #include "hal/inputs/touch.h"
 #include <Arduino.h>
+#include <Wire.h>
 #include <interface.h>
 
 #if defined(TOUCH_CTRL_CST8XX)
+// Match the raw CST820 coordinate path used by the known-working S022C
+// Marauder build. SensorLib's scaling/mirror transform offsets hitboxes here.
+static bool readS022CCST820(uint16_t &x, uint16_t &y) {
+    Wire.beginTransmission(0x15);
+    Wire.write(0x01); // GestureID, FingerNum, XH, XL, YH, YL
+    if (Wire.endTransmission(false) != 0) return false;
+    if (Wire.requestFrom(static_cast<uint8_t>(0x15), static_cast<uint8_t>(6)) != 6) return false;
+
+    const uint8_t gesture = Wire.read();
+    const uint8_t fingers = Wire.read();
+    const uint8_t xHigh = Wire.read();
+    const uint8_t xLow = Wire.read();
+    const uint8_t yHigh = Wire.read();
+    const uint8_t yLow = Wire.read();
+    (void)gesture;
+
+    if ((fingers & 0x0F) == 0) return false;
+    x = ((xHigh & 0x0F) << 8) | xLow;
+    y = ((yHigh & 0x0F) << 8) | yLow;
+    return x < 240 && y < 320;
+}
+
 static DeviceTouch touchCfg() {
     DeviceTouch cfg;
     cfg.pin_sda = CST816S_I2C_CONFIG_SDA_IO_NUM;
@@ -100,7 +123,13 @@ void InputHandler(void) {
     if (millis() - lastTouchPoll >= 20 || LongPress) {
         lastTouchPoll = millis();
         BruceTouchPoint point;
-        if (hal_touch_read(touchCfg(), point)) {
+        uint16_t rawX = 0, rawY = 0;
+        if (readS022CCST820(rawX, rawY)) {
+            // Native portrait panel at rotation 0: pass panel coordinates
+            // directly, without a second scale, swap, or mirror transform.
+            point.x = rawX;
+            point.y = rawY;
+            point.pressed = true;
             // CST820 reports the same contact on successive polls. Bruce's
             // global input task clears navigation flags between polls, so
             // applying every sample turns one physical touch into repeated
