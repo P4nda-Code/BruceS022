@@ -119,3 +119,5 @@ jobs:
           retention-days: 5
           if-no-files-found: error
 # Re-trigger S022C CI validation.
+
+# Re-run S022C native touch-coordinate build validation.
