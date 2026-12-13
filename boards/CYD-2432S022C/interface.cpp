@@ -14,6 +14,10 @@ static DeviceTouch touchCfg() {
     cfg.pin_scl = CST816S_I2C_CONFIG_SCL_IO_NUM;
     cfg.pin_rst = CST816S_TOUCH_CONFIG_RST_GPIO_NUM;
     cfg.pin_irq = CST816S_TOUCH_CONFIG_INT_GPIO_NUM;
+    // This board is specifically fitted with a CST820. Skip SensorLib's
+    // multi-family auto-probe: failed probes can leave CST8XX controllers
+    // reporting phantom/stuck touches. Model 1 is the CST8XX family.
+    cfg.cst8xx_model = 1;
 
     // Native portrait coordinates at rotation 0; preserve correct mapping
     // if the user rotates the display later.
