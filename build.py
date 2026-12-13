@@ -1,5 +1,6 @@
 from pathlib import Path
 import csv
+import shutil
 from SCons.Script import Import
 
 # Import PlatformIO's SCons environment
@@ -36,6 +37,7 @@ part_bin = build_dir / "partitions.bin"
 app_bin  = build_dir / "firmware.bin"
 
 out_bin  = proj_dir / f"Bruce-{pioenv}.bin"
+app_out_bin = proj_dir / f"Bruce-{pioenv}-app.bin"
 
 # Esptool from PlatformIO + Python executable
 esptool_pkg = senv.PioPlatform().get_package_dir("tool-esptoolpy")
@@ -78,8 +80,9 @@ def _merge_bins_callback(target, source, env):
                 if len(cols) < 5:
                     continue
                 name, ptype, subtype, offset, size = cols[:5]
+                ptype = ptype.lower()
                 subtype = subtype.lower()
-                if subtype == "ota_0" and ota_size is None:
+                if ptype == "app" and subtype in ("factory", "ota_0") and ota_size is None:
                     try:
                         ota_size = int(size, 0)
                         ota0_offset = int(offset, 0)
@@ -97,8 +100,12 @@ def _merge_bins_callback(target, source, env):
             f"BRUCE: [{bar}] {percent:.1f}% (used 0x{fw_size:X} bytes of 0x{ota_size:X} of OTA partition)"
         )
         if fw_size > ota_size:
-            print("[merge_bin] Error: firmware.bin exceeds OTA partition size")
+            print("[merge_bin] Error: firmware.bin exceeds app partition size")
             env.Exit(1)
+
+    # Export an app-only image for firmware launchers; keep the merged image for USB flashing.
+    shutil.copy2(app_bin, app_out_bin)
+    print(f"[app_only] Exported -> {app_out_bin} ({app_out_bin.stat().st_size} bytes)")
 
     cmd = " ".join([
         q(python_exe), "-m", "platformio", "pkg", "exec", "-p", q("tool-esptoolpy"), "--", "esptool.py",
