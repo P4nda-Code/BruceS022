@@ -92,12 +92,32 @@ void _setBrightness(uint8_t brightval) {
 }
 
 void InputHandler(void) {
-    static long lastTouchPoll = 0;
-    if (millis() - lastTouchPoll > 20 || LongPress) {
+    static unsigned long lastTouchPoll = 0;
+    static unsigned long touchReleaseSince = 0;
+    static bool touchWasDown = false;
+    constexpr unsigned long kTouchReleaseDebounceMs = 60;
+
+    if (millis() - lastTouchPoll >= 20 || LongPress) {
+        lastTouchPoll = millis();
         BruceTouchPoint point;
         if (hal_touch_read(touchCfg(), point)) {
-            lastTouchPoll = millis();
-            hal_touch_apply(point);
+            // CST820 reports the same contact on successive polls. Bruce's
+            // global input task clears navigation flags between polls, so
+            // applying every sample turns one physical touch into repeated
+            // presses (and can make a tap behave like a hold).
+            touchReleaseSince = 0;
+            if (!touchWasDown) {
+                touchWasDown = true;
+                hal_touch_apply(point);
+            }
+        } else if (touchWasDown) {
+            // Require a stable release before accepting another touch. This
+            // filters brief empty samples from the capacitive controller.
+            if (touchReleaseSince == 0) touchReleaseSince = millis();
+            else if (millis() - touchReleaseSince >= kTouchReleaseDebounceMs) {
+                touchWasDown = false;
+                touchReleaseSince = 0;
+            }
         }
     }
     checkPowerSaveTime();
