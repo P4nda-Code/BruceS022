@@ -82,7 +82,12 @@ void _setup_gpio() {
     bruceConfigPins.SDCARD_bus = {
         (gpio_num_t)18, (gpio_num_t)19, (gpio_num_t)23, (gpio_num_t)5
     }; // sck,miso,mosi,cs
-#if defined(ST7796_DRIVER)
+#if defined(DISPLAY_DEVICE_CYD_2432S022C)
+    // ESP32-2432S022: landscape display orientation.
+    bruceConfigPins.rotation = 1;
+    bruceConfigPins.uart_bus = {(gpio_num_t)1, (gpio_num_t)3}; // rx, tx
+    bruceConfigPins.gps_bus = {(gpio_num_t)1, (gpio_num_t)3};  // rx, tx
+#elif defined(ST7796_DRIVER)
     // CYD35_base variant (CYD-3248S035x)
     bruceConfigPins.rotation = 1;
     bruceConfigPins.uart_bus = {(gpio_num_t)3, (gpio_num_t)1}; // rx, tx
