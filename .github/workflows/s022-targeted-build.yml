@@ -1,0 +1,34 @@
+name: S022 Targeted Build
+
+on:
+  push:
+    branches:
+      - landscape-s022-feature-base
+    paths:
+      - "**"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-multilib libc6-dev-i386
+          python -m pip install requests esptool intelhex platformio
+      - name: Build only CYD-2432S022
+        run: platformio run -e CYD-2432S022
+      - name: Upload S022 firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bruce-CYD-2432S022-feature-base
+          path: .pio/build/CYD-2432S022/firmware.bin
+          if-no-files-found: error
+          retention-days: 7
